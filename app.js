@@ -28,7 +28,17 @@ const DEFAULT_IMAGES={
   'Koreanisch inspirierte Bibimbap-Bowl':'recipe-images/bibimbap-bowl.jpg',
   'Thai-Kokos-Curry mit Shrimps':'recipe-images/thai-shrimp-curry.jpg',
   'Erdnuss-Limetten-Reisnudel-Bowl':'recipe-images/peanut-lime-noodle-bowl.jpg',
-  'Mango-Avocado-Lachs-Bowl':'recipe-images/mango-avocado-salmon-bowl.jpg'
+  'Mango-Avocado-Lachs-Bowl':'recipe-images/mango-avocado-salmon-bowl.jpg',
+  "Apfel-Zimt-Porridge mit Skyr":"recipe-images/apple-porridge.jpg",
+  "Avocadobrot mit Ei":"recipe-images/avocado-egg-toast.jpg",
+  "Birnen-Zimt-Porridge mit Skyr":"recipe-images/pear-porridge.jpg",
+  "Hummusbrot mit Rohkost":"recipe-images/hummus-bread.jpg",
+  "Kartoffel-Gemüse-Suppe":"recipe-images/potato-soup.jpg",
+  "Mediterrane Gemüse-Wraps":"recipe-images/vegetable-wraps.jpg",
+  "Overnight Oats mit Beeren":"recipe-images/berry-overnight-oats.jpg",
+  "Rührei mit Vollkornbrot und Orange":"recipe-images/scrambled-eggs.jpg",
+  "Skyr mit Banane und Nüssen":"recipe-images/banana-skyr.jpg",
+  "Vollkornbrot mit Kräuterquark und Salat":"recipe-images/herb-quark-bread.jpg"
 };
 const DEFAULT_NUTRITION={
   'Süßkartoffel-Kichererbsen-Curry':{kcal:640,protein_g:20,carbs_g:87,fat_g:22},
@@ -147,3 +157,6 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
 $('#refresh').addEventListener('click',()=>actionWork(async()=>{},{message:'Daten aktualisiert.'}));
 async function init(){if(!window.supabase){login('Die Supabase-Bibliothek konnte nicht geladen werden. Bitte Internetverbindung prüfen und Seite neu laden.');return}try{db=window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data,error}=await db.auth.getSession();if(error)throw error;await bootstrap(data.session);db.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){clearData();user=null;$('#modal')?.close();login()}else if(event==='SIGNED_IN'&&session?.user?.id!==user?.id&&!loading){setTimeout(()=>bootstrap(session),0)}})}catch(e){login(e.message)}if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(console.warn)}
 init();
+
+// Recipe photographs degrade gracefully if a file is temporarily unavailable.
+document.addEventListener('error',e=>{const im=e.target;if(!(im instanceof HTMLImageElement)||!im.matches('.recipe-photo,.detail-photo'))return;const ph=document.createElement('div');ph.className=im.classList.contains('detail-photo')?'recipe-photo placeholder detail-photo':'recipe-photo placeholder';ph.textContent=im.alt||'Kein Foto verfügbar';im.replaceWith(ph)},true);
