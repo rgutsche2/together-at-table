@@ -1,0 +1,28 @@
+TOGETHER AT TABLE — Version 1.0
+
+Voraussetzung: bestehendes Supabase-Projekt mit Schema 01 und Startdaten 02.
+1. Das separate SQL-Update 03_together_at_table_app_update.sql in Supabase SQL Editor ausführen.
+2. Inhalt dieses ZIP-Ordners (nicht die ZIP-Datei) ins Hauptverzeichnis des GitHub-Repositorys hochladen.
+3. GitHub Settings → Pages → Deploy from a branch → main → /(root) → Save.
+4. Sobald GitHub Pages die Veröffentlichung bestätigt, Website öffnen:
+   https://rgutsche2.github.io/together-at-table/
+5. Mit dem in Supabase Authentication angelegten App-Konto anmelden, NICHT dem GitHub- oder Datenbankpasswort.
+6. Auf iPhone in Safari öffnen → Teilen → Zum Home-Bildschirm.
+
+Die App nutzt die öffentliche Projekt-URL und den Publishable Key. Keine geheimen Schlüssel
+oder privaten Inhalte ins Repository hochladen. Persönliche Daten liegen in Supabase und werden
+über die bestehenden RLS-Regeln abgesichert. Die App speichert die Anmeldesitzung im Browser,
+aber keine Rezepte, Nachrichten oder Tagebuchdaten im Offline-Cache. Internet ist erforderlich.
+
+Diese Version hat Tagesansicht, Wochenplanung, Rezeptdatenbank (manuelles Hinzufügen),
+Portionsrechner, Bewertungen, Abwandlungsnotizen, gemeinsame Einkaufsliste mit Neuberechnung,
+Nachrichten (manuell aktualisieren), privates Tagebuch und persönliche Essenszeiten.
+Foto-/Screenshot-Import, Nährwertdatenbank und Push-Mitteilungen sind noch nicht enthalten.
+Nach Änderungen des Wochenplans in der Einkaufsliste auf Neu berechnen klicken.
+Manuell hinzugefügte Einkaufsartikel bleiben erhalten. Mengenänderungen setzen den Haken zurück.
+Neue Zutaten ohne bekannte Kategorie erscheinen unter Sonstiges.
+
+Vor Veröffentlichung: Auth-Selbstregistrierung deaktivieren; geteiltes Datenbankpasswort rotieren.
+Nach Veröffentlichung: Login, Rezeptzugriff, Einkaufshaken und Sichtbarkeit des privaten Tagebuchs
+mit beiden Benutzerkonten testen. Die SQL-Funktionen und Live-Verbindung wurden nicht in deinem
+Supabase-Projekt ausgeführt; die App muss dort noch getestet werden.
