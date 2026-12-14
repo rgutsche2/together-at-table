@@ -27,11 +27,35 @@ function inspirationPanel(){
   return `<section class="panel inspiration-panel"><div class="row wrap"><div><p class="eyebrow">Das wollen wir mal essen</p><h2>Unsere Kochideen (${rows.length})</h2></div>${btn('importrecipe','+ Inspiration','','')}</div><p class="muted">Foto, Screenshot oder Link speichern. Zutaten und Kochanleitung könnt ihr später ergänzen.</p>${rows.length?`<div class="idea-grid">${rows.map(inspirationCard).join('')}</div>`:'<p class="note-box">Noch keine Ideen gespeichert. Fügt einfach ein Foto eines Gerichts hinzu, das ihr gerne ausprobieren wollt.</p>'}${inspirationRows.some(x=>x.archived)?`<details><summary>Archivierte Ideen</summary>${inspirationRows.filter(x=>x.archived&&!x.recipe_id).map(x=>`<div class="row item"><span>${esc(x.title)}</span>${btn('ideaRestore','Wiederherstellen',idAttr(x.id))}${btn('ideaDelete','Löschen',idAttr(x.id),'danger')}</div>`).join('')}</details>`:''}</section>`;
 }
 
+function hasIdeaDraft(x){return Boolean(x?.ingredients?.trim()&&x?.instructions?.trim()&&x?.title?.trim())}
+
 function inspirationCard(x){
-  const img=privatePhoto(x.photo_path);
-  return `<article class="idea-card">${img?`<img class="idea-photo" src="${esc(img)}" alt="${esc(x.title)}" loading="lazy" referrerpolicy="no-referrer">`:x.photo_path?'<div class="note-box">Foto derzeit nicht verfügbar – aktualisieren.</div>':''}<div class="idea-body"><p class="eyebrow">${esc(nameOf(x.author_id))} · ${esc({photo:'Foto',screenshot:'Screenshot',link:'Link'}[x.kind])}</p><h3>${esc(x.title)}</h3>${x.note?`<p class="idea-note">${esc(x.note)}</p>`:''}${safeWebUrl(x.source_url)?`<p><a href="${esc(safeWebUrl(x.source_url))}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen</a></p>`:''}<div class="idea-actions">${x.photo_path?btn('ideaAI','KI-Rezept vorschlagen',idAttr(x.id),''):''}${btn('ideaConvert','Rezept manuell erstellen',idAttr(x.id))}${btn('ideaEdit','Bearbeiten',idAttr(x.id))}${btn('ideaShare','Im Chat teilen',idAttr(x.id))}${btn('ideaArchive','Archivieren',idAttr(x.id))}${btn('ideaDelete','Löschen',idAttr(x.id),'danger')}</div></div></article>`;
+ const img=privatePhoto(x.photo_path),ready=hasIdeaDraft(x);
+ return `<article class="idea-card compact-idea"><button type="button" class="idea-open" data-action="ideaPreview" ${idAttr(x.id)} aria-label="${esc(x.title)} ansehen">${img?`<img class="idea-thumb" src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'<span class="idea-thumb idea-no-photo" aria-hidden="true">▤</span>'}<span class="idea-card-text"><small>${esc(nameOf(x.author_id))} · ${ready?'Entwurf bereit':'Kochidee'}</small><strong>${esc(x.title)}</strong>${ready?`<small>${esc(CATS[x.category]||x.category)} · ${x.minutes==null?'':fmt(x.minutes)+' Min. · '}${fmt(x.portions)} Portionen</small>`:''}</span><span class="idea-arrow" aria-hidden="true">›</span></button><div class="idea-compact-actions">${ready?btn('ideaPreview','Rezept ansehen',idAttr(x.id),''):x.photo_path?btn('ideaAI','KI-Rezept vorschlagen',idAttr(x.id),''):btn('ideaPreview','Idee ansehen',idAttr(x.id),'')}${btn('ideaPreview','Details',idAttr(x.id))}</div></article>`;
 }
 
+function showIdeaPreview(id){
+ const x=inspirationRows.find(v=>v.id===id);if(!x)return;
+ if(x.recipe_id&&rec(x.recipe_id)){recipeId=x.recipe_id;portion=Number(rec(recipeId).portions||2);tab='recipes';$('#modal')?.close();render();window.scrollTo(0,0);return}
+ const ready=hasIdeaDraft(x),img=privatePhoto(x.photo_path);
+ let rows=[],invalid=false;
+ if(ready)try{rows=parseIngredients(x.ingredients)}catch{invalid=true}
+ const steps=String(x.instructions||'').split('\n').map(v=>v.trim()).filter(Boolean);
+ dialog(ready?'Rezeptvorschlag':'Kochidee',`<div class="idea-preview-detail">${img?`<img class="idea-detail-thumb" src="${esc(img)}" alt="${esc(x.title)}" referrerpolicy="no-referrer">`:''}<div><p class="eyebrow">${esc(nameOf(x.author_id))} · ${ready?'Entwurf':'Noch kein Rezept'}</p><h2>${esc(x.title)}</h2>${ready?`<p>${esc(CATS[x.category]||x.category)} · ${fmt(x.portions)} Portionen${x.minutes==null?'':' · '+fmt(x.minutes)+' Min.'}</p>`:''}</div></div>${ready?`<p class="note-box">Bitte Zutaten und Mengen prüfen. Nach dem Akzeptieren wird das Rezept direkt in eurem Kochbuch geöffnet.</p>${btn('ideaAccept','Rezept akzeptieren',idAttr(x.id),'full')}`:''}${ready?`<h3 class="spacer-top">Zutaten</h3>${invalid?'<p class="error">Bitte Zutatenformat unter Bearbeiten korrigieren.</p>':rows.map(z=>`<div class="row item idea-ingredient"><span>${esc(z.name)}</span><b>${z.amount==null?'nach Bedarf':fmt(z.amount)} ${esc(z.unit||'')}</b></div>`).join('')}<h3 class="spacer-top">Zubereitung</h3><ol>${steps.map(v=>`<li>${esc(v)}</li>`).join('')}</ol>`:''}${x.note?`<details class="idea-note-detail"><summary>Notiz und Hinweise zur Erkennung</summary><p class="idea-note">${esc(x.note)}</p></details>`:''}${safeWebUrl(x.source_url)?`<p><a href="${esc(safeWebUrl(x.source_url))}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen</a></p>`:''}<div class="idea-actions spacer-top">${ready?btn('ideaAccept','Rezept akzeptieren',idAttr(x.id),''):x.photo_path?btn('ideaAI','KI-Rezept vorschlagen',idAttr(x.id),''):''}${btn('ideaEdit','Bearbeiten',idAttr(x.id))}${!ready?btn('ideaConvert','Rezept manuell erstellen',idAttr(x.id)):''}${ready&&x.photo_path?btn('ideaAI','Neu analysieren',idAttr(x.id)):''}${btn('ideaShare','Im Chat teilen',idAttr(x.id))}${btn('ideaArchive','Archivieren',idAttr(x.id))}${btn('ideaDelete','Löschen',idAttr(x.id),'danger')}</div>`);
+}
+
+async function acceptIdea(x){
+ if(!hasIdeaDraft(x)){notify('Bitte zuerst einen vollständigen Entwurf erstellen.',true);return}
+ await actionWork(async()=>{
+  const ing=parseIngredients(x.ingredients),steps=x.instructions.split('\n').map(v=>v.trim()).filter(Boolean);
+  if(!ing.length||!steps.length)throw Error('Zutaten und Zubereitung fehlen.');
+  const portions=Number(x.portions);if(!Number.isFinite(portions)||portions<=0)throw Error('Bitte Portionen prüfen.');
+  const data={title:x.title.trim(),category:x.category,portions,minutes:x.minutes??null,instructions:steps,source_note:'Kochidee von '+nameOf(x.author_id)+(x.note?' · Hinweise zum Entwurf vorhanden':''),source_url:safeWebUrl(x.source_url)||null,image_path:null,kcal_per_portion:null,protein_g:null,carbs_g:null,fat_g:null};
+  const id=await result(db.rpc('tat_convert_inspiration',{p_idea:x.id,p_recipe:data,p_ingredients:ing}));
+  recipeId=id;tab='recipes';recipeFilter='';recipeSearch='';portion=portions;$('#modal')?.close();
+  await load();if(rec(id))portion=Number(rec(id).portions||portions);render();window.scrollTo(0,0);
+ },{reload:false,message:'Rezept ins gemeinsame Kochbuch übernommen.'})
+}
 function openInspiration(id){
   if(!inspirationReady){notify('Bitte zuerst SQL-Update 05 in Supabase ausführen und die App aktualisieren.',true);return}
   const x=inspirationRows.find(v=>v.id===id)||null;
@@ -167,13 +191,15 @@ async function handleIdeaAction(a,id){
   const x=inspirationRows.find(v=>v.id===id);
   if(a==='importrecipe'){openInspiration();return true}
   if(a==='ideaEdit'){openInspiration(id);return true}
+  if(a==='ideaPreview'){showIdeaPreview(id);return true}
+  if(a==='ideaAccept'){if(x)await acceptIdea(x);return true}
   if(a==='ideaConvert'){ideaConvert(id);return true}
   if(a==='ideaDelete'){if(x)await deleteIdea(x);return true}
   if(a==='ideaAI'){if(x)await analyzeIdea(x);return true}
   if(a==='ideaOCR'){await runIdeaOCR();return true}
   if(a==='ideaParse'){fillIdeaText();return true}
   if(a==='ideaBowl'){fillBowlIdea();return true}
-  if(a==='ideaArchive'||a==='ideaRestore'){if(x)await actionWork(()=>result(db.from('tat_inspirations').update({archived:a==='ideaArchive'}).eq('id',id).eq('household_id',house.id).is('recipe_id',null).select('id').single()));return true}
+  if(a==='ideaArchive'||a==='ideaRestore'){if(x)await actionWork(async()=>{await result(db.from('tat_inspirations').update({archived:a==='ideaArchive'}).eq('id',id).eq('household_id',house.id).is('recipe_id',null).select('id').single());$('#modal')?.close()});return true}
   if(a==='ideaShare'){if(x)await actionWork(()=>result(db.from('messages').insert({household_id:house.id,sender_id:user.id,body:'Neue Kochidee: '+x.title+(x.note?'\n'+x.note:'')+(safeWebUrl(x.source_url)?'\n'+safeWebUrl(x.source_url):'')+'\nDu findest sie unter Rezepte → Unsere Kochideen.'})),{message:'Im gemeinsamen Chat geteilt.'});return true}
   return false
 }
@@ -187,7 +213,7 @@ async function deleteIdea(x){
  if(!confirm('„'+x.title+'“ für euch beide endgültig löschen? Bereits erstellte Rezepte bleiben erhalten.'))return;
  let warning='';
  await actionWork(async()=>{
-   await result(db.from('tat_inspirations').delete().eq('id',x.id).eq('household_id',house.id).is('recipe_id',null).select('id').single());
+   await result(db.from('tat_inspirations').delete().eq('id',x.id).eq('household_id',house.id).is('recipe_id',null).select('id').single());$('#modal')?.close();
    if(x.photo_path){
      try{
        const {data,error}=await db.storage.from('tat-inspiration').remove([x.photo_path]);
@@ -200,6 +226,7 @@ async function deleteIdea(x){
 }
 async function analyzeIdea(x){
  if(!x.photo_path)return;
+ if(hasIdeaDraft(x)&&!confirm('Vorhandenen Entwurf durch eine neue KI-Analyse ersetzen?'))return;
  if(!confirm('Dieses Foto und die Rezeptnotiz zur KI-Analyse an die OpenAI-API senden? Die Analyse kann API-Kosten verursachen. Zutaten und Mengen sind Vorschläge.'))return;
  if(loading)return;
  await actionWork(async()=>{
@@ -211,20 +238,21 @@ async function analyzeIdea(x){
    }
    const d=data?.draft;
    if(!d||!Array.isArray(d.ingredients)||!d.ingredients.length||!Array.isArray(d.instructions)||!d.instructions.length)throw Error('Kein vollständiger Rezeptvorschlag erhalten.');
-   openInspiration(x.id);
-   const f=$('#inspirationForm');
-   if(!f)throw Error('Entwurf konnte nicht geöffnet werden.');
    const clean=v=>String(v??'').replace(/[|\r\n]/g,' ').trim();
-   f.elements.title.value=clean(d.title).slice(0,200)||'KI-Rezeptvorschlag';
-   f.elements.category.value=Object.hasOwn(CATS,d.category)?d.category:'other';
-   f.elements.portions.value=Number(d.portions)>0?Math.round(Number(d.portions)*4)/4:2;
-   f.elements.minutes.value=Number.isFinite(d.minutes)&&d.minutes>=0?Math.round(d.minutes):'';
-   f.elements.ingredients.value=d.ingredients.filter(z=>clean(z.name)).map(z=>clean(z.name)+' | '+(typeof z.amount==='number'&&Number.isFinite(z.amount)&&z.amount>=0?z.amount:'')+' | '+clean(z.unit)).join('\n').slice(0,16000);
-   f.elements.instructions.value=d.instructions.map(clean).filter(Boolean).join('\n').slice(0,16000);
    const warning='KI-Vorschlag, bitte prüfen: '+String(d.uncertainty||'Zutaten und Mengen geschätzt.');
-   f.elements.note.value=(String(x.note||'')+'\n'+warning).trim().slice(0,4000);
-   $('#ideaDraft').open=true;
-   const box=document.createElement('p');box.className='note-box';box.textContent=warning+' Speichere den Entwurf und wähle anschließend „Rezept manuell erstellen“.';
-   f.prepend(box);
+   const draft={
+    title:clean(d.title).slice(0,200)||'KI-Rezeptvorschlag',
+    category:Object.hasOwn(CATS,d.category)?d.category:'other',
+    portions:Number(d.portions)>0?Math.max(.25,Math.round(Number(d.portions)*4)/4):2,
+    minutes:Number.isFinite(d.minutes)&&d.minutes>=0?Math.round(d.minutes):null,
+    ingredients:d.ingredients.filter(z=>clean(z.name)).map(z=>clean(z.name)+' | '+(typeof z.amount==='number'&&Number.isFinite(z.amount)&&z.amount>=0?z.amount:'')+' | '+clean(z.unit)).join('\n').slice(0,16000),
+    instructions:d.instructions.map(clean).filter(Boolean).join('\n').slice(0,16000),
+    note:(String(x.note||'').split('\nKI-Vorschlag, bitte prüfen:')[0]+'\n'+warning).trim().slice(0,4000)
+   };
+   if(!parseIngredients(draft.ingredients).length||!draft.instructions)throw Error('Kein vollständiger Entwurf erhalten.');
+   await result(db.from('tat_inspirations').update(draft).eq('id',x.id).eq('household_id',house.id).is('recipe_id',null).eq('archived',false).select('id').single());
+   await load();render();showIdeaPreview(x.id);
  },{reload:false,message:''});
 }
+
+function recipeIdeaNote(r){const x=inspirationRows.find(v=>v.recipe_id===r.id);return x?.note?`<details class="idea-note-detail spacer-top"><summary>Notiz und Hinweise zum Rezeptentwurf</summary><p class="idea-note">${esc(x.note)}</p></details>`:''}
