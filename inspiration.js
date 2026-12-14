@@ -24,12 +24,12 @@ async function loadInspiration(g){
 function inspirationPanel(){
   if(!inspirationReady)return `<section class="panel import-box"><h2>Unsere Kochideen</h2><p>Für Foto-Uploads und die gemeinsame Wunschliste muss einmalig das Datenbankupdate 05 in Supabase ausgeführt werden.</p><details><summary>Technische Information</summary><small>${esc(inspirationError||'Noch nicht geladen')}</small></details><p><a href="https://github.com/rgutsche2/together-at-table/blob/main/05_together_at_table_inspiration.sql" target="_blank" rel="noopener noreferrer">SQL-Update öffnen</a></p></section>`;
   const rows=inspirationRows.filter(x=>!x.archived&&!x.recipe_id);
-  return `<section class="panel inspiration-panel"><div class="row wrap"><div><p class="eyebrow">Das wollen wir mal essen</p><h2>Unsere Kochideen (${rows.length})</h2></div>${btn('importrecipe','+ Inspiration','','')}</div><p class="muted">Foto, Screenshot oder Link speichern. Zutaten und Kochanleitung könnt ihr später ergänzen.</p>${rows.length?`<div class="idea-grid">${rows.map(inspirationCard).join('')}</div>`:'<p class="note-box">Noch keine Ideen gespeichert. Fügt einfach ein Foto eines Gerichts hinzu, das ihr gerne ausprobieren wollt.</p>'}${inspirationRows.some(x=>x.archived)?`<details><summary>Archivierte Ideen</summary>${inspirationRows.filter(x=>x.archived&&!x.recipe_id).map(x=>`<div class="row item"><span>${esc(x.title)}</span>${btn('ideaRestore','Wiederherstellen',idAttr(x.id))}</div>`).join('')}</details>`:''}</section>`;
+  return `<section class="panel inspiration-panel"><div class="row wrap"><div><p class="eyebrow">Das wollen wir mal essen</p><h2>Unsere Kochideen (${rows.length})</h2></div>${btn('importrecipe','+ Inspiration','','')}</div><p class="muted">Foto, Screenshot oder Link speichern. Zutaten und Kochanleitung könnt ihr später ergänzen.</p>${rows.length?`<div class="idea-grid">${rows.map(inspirationCard).join('')}</div>`:'<p class="note-box">Noch keine Ideen gespeichert. Fügt einfach ein Foto eines Gerichts hinzu, das ihr gerne ausprobieren wollt.</p>'}${inspirationRows.some(x=>x.archived)?`<details><summary>Archivierte Ideen</summary>${inspirationRows.filter(x=>x.archived&&!x.recipe_id).map(x=>`<div class="row item"><span>${esc(x.title)}</span>${btn('ideaRestore','Wiederherstellen',idAttr(x.id))}${btn('ideaDelete','Löschen',idAttr(x.id),'danger')}</div>`).join('')}</details>`:''}</section>`;
 }
 
 function inspirationCard(x){
   const img=privatePhoto(x.photo_path);
-  return `<article class="idea-card">${img?`<img class="idea-photo" src="${esc(img)}" alt="${esc(x.title)}" loading="lazy" referrerpolicy="no-referrer">`:x.photo_path?'<div class="note-box">Foto derzeit nicht verfügbar – aktualisieren.</div>':''}<div class="idea-body"><p class="eyebrow">${esc(nameOf(x.author_id))} · ${esc({photo:'Foto',screenshot:'Screenshot',link:'Link'}[x.kind])}</p><h3>${esc(x.title)}</h3>${x.note?`<p class="idea-note">${esc(x.note)}</p>`:''}${safeWebUrl(x.source_url)?`<p><a href="${esc(safeWebUrl(x.source_url))}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen</a></p>`:''}<div class="idea-actions">${btn('ideaConvert','Rezept erstellen',idAttr(x.id),'')}${btn('ideaEdit','Bearbeiten',idAttr(x.id))}${btn('ideaShare','Im Chat teilen',idAttr(x.id))}${btn('ideaArchive','Archivieren',idAttr(x.id))}</div></div></article>`;
+  return `<article class="idea-card">${img?`<img class="idea-photo" src="${esc(img)}" alt="${esc(x.title)}" loading="lazy" referrerpolicy="no-referrer">`:x.photo_path?'<div class="note-box">Foto derzeit nicht verfügbar – aktualisieren.</div>':''}<div class="idea-body"><p class="eyebrow">${esc(nameOf(x.author_id))} · ${esc({photo:'Foto',screenshot:'Screenshot',link:'Link'}[x.kind])}</p><h3>${esc(x.title)}</h3>${x.note?`<p class="idea-note">${esc(x.note)}</p>`:''}${safeWebUrl(x.source_url)?`<p><a href="${esc(safeWebUrl(x.source_url))}" target="_blank" rel="noopener noreferrer">Originalquelle öffnen</a></p>`:''}<div class="idea-actions">${x.photo_path?btn('ideaAI','KI-Rezept vorschlagen',idAttr(x.id),''):''}${btn('ideaConvert','Rezept manuell erstellen',idAttr(x.id))}${btn('ideaEdit','Bearbeiten',idAttr(x.id))}${btn('ideaShare','Im Chat teilen',idAttr(x.id))}${btn('ideaArchive','Archivieren',idAttr(x.id))}${btn('ideaDelete','Löschen',idAttr(x.id),'danger')}</div></div></article>`;
 }
 
 function openInspiration(id){
@@ -168,6 +168,8 @@ async function handleIdeaAction(a,id){
   if(a==='importrecipe'){openInspiration();return true}
   if(a==='ideaEdit'){openInspiration(id);return true}
   if(a==='ideaConvert'){ideaConvert(id);return true}
+  if(a==='ideaDelete'){if(x)await deleteIdea(x);return true}
+  if(a==='ideaAI'){if(x)await analyzeIdea(x);return true}
   if(a==='ideaOCR'){await runIdeaOCR();return true}
   if(a==='ideaParse'){fillIdeaText();return true}
   if(a==='ideaBowl'){fillBowlIdea();return true}
@@ -179,4 +181,50 @@ async function handleIdeaAction(a,id){
 function planRecipe(id){
  const r=rec(id);if(!r)return;
  dialog('In Wochenplan aufnehmen',`<form id="planrecipe"><input type="hidden" name="recipe_id" value="${esc(id)}"><p><b>${esc(r.title)}</b></p><label>Datum<input name="date" type="date" value="${today()}" required></label><label>Mahlzeit<select name="type">${options({breakfast:'Frühstück',lunch:'Mittagessen',dinner:'Abendessen'},'dinner')}</select></label><label>Portionen für euch zusammen<input name="portions" type="number" min="0.25" step="0.25" value="2" required></label><button>In Wochenplan speichern</button></form>`);
+}
+
+async function deleteIdea(x){
+ if(!confirm('„'+x.title+'“ für euch beide endgültig löschen? Bereits erstellte Rezepte bleiben erhalten.'))return;
+ let warning='';
+ await actionWork(async()=>{
+   await result(db.from('tat_inspirations').delete().eq('id',x.id).eq('household_id',house.id).is('recipe_id',null).select('id').single());
+   if(x.photo_path){
+     try{
+       const {data,error}=await db.storage.from('tat-inspiration').remove([x.photo_path]);
+       if(error||!data?.length)warning='Kochidee entfernt. Foto konnte nicht sicher gelöscht werden (ggf. noch in Benutzung).';
+     }catch{warning='Kochidee entfernt. Fotospeicher bitte prüfen.'}
+   }
+   if(warning){await load();render();notify(warning,true)}
+ },{message:'',reload:true});
+ if(!warning&&!inspirationRows.some(v=>v.id===x.id))notify('Kochidee gelöscht.');
+}
+async function analyzeIdea(x){
+ if(!x.photo_path)return;
+ if(!confirm('Dieses Foto und die Rezeptnotiz zur KI-Analyse an die OpenAI-API senden? Die Analyse kann API-Kosten verursachen. Zutaten und Mengen sind Vorschläge.'))return;
+ if(loading)return;
+ await actionWork(async()=>{
+   const {data,error}=await db.functions.invoke('tat-recipe-ai',{body:{idea_id:x.id}});
+   if(error){
+     let info='';
+     try{info=(await error.context?.json())?.error||''}catch{}
+     throw Error(info||'KI-Bildanalyse noch nicht erreichbar. Edge Function und API-Schlüssel in Supabase einrichten.');
+   }
+   const d=data?.draft;
+   if(!d||!Array.isArray(d.ingredients)||!d.ingredients.length||!Array.isArray(d.instructions)||!d.instructions.length)throw Error('Kein vollständiger Rezeptvorschlag erhalten.');
+   openInspiration(x.id);
+   const f=$('#inspirationForm');
+   if(!f)throw Error('Entwurf konnte nicht geöffnet werden.');
+   const clean=v=>String(v??'').replace(/[|\r\n]/g,' ').trim();
+   f.elements.title.value=clean(d.title).slice(0,200)||'KI-Rezeptvorschlag';
+   f.elements.category.value=Object.hasOwn(CATS,d.category)?d.category:'other';
+   f.elements.portions.value=Number(d.portions)>0?Math.round(Number(d.portions)*4)/4:2;
+   f.elements.minutes.value=Number.isFinite(d.minutes)&&d.minutes>=0?Math.round(d.minutes):'';
+   f.elements.ingredients.value=d.ingredients.filter(z=>clean(z.name)).map(z=>clean(z.name)+' | '+(typeof z.amount==='number'&&Number.isFinite(z.amount)&&z.amount>=0?z.amount:'')+' | '+clean(z.unit)).join('\n').slice(0,16000);
+   f.elements.instructions.value=d.instructions.map(clean).filter(Boolean).join('\n').slice(0,16000);
+   const warning='KI-Vorschlag, bitte prüfen: '+String(d.uncertainty||'Zutaten und Mengen geschätzt.');
+   f.elements.note.value=(String(x.note||'')+'\n'+warning).trim().slice(0,4000);
+   $('#ideaDraft').open=true;
+   const box=document.createElement('p');box.className='note-box';box.textContent=warning+' Speichere den Entwurf und wähle anschließend „Rezept manuell erstellen“.';
+   f.prepend(box);
+ },{reload:false,message:''});
 }
